@@ -197,7 +197,6 @@ def build_book(book):
             + header(book, u) + '<main class="wrap">\n' + crumbs(book, u)
             + '''<section class="section"><div class="section-head"><h2>第 ''' + str(u) + ''' 单元 · 句 ''' + str(lo + 1) + '''–''' + str(hi) + '''</h2>''' + note + '''</div>
 <div class="g-tip">每句三种语言各占一行：中文 / 标准阿语 / 埃及阿语。点击中文听男声朗读，点击标准阿语或埃及阿语听原书真人录音；顶栏可切换显示原书罗马音。</div>
-<div class="filter-bar"><input type="search" placeholder="检索本单元中文 / 阿语 / 罗马音……" oninput="filterSentences(this,'g-list','g-count')"><span style="font-size:12.5px;color:var(--ink-3)">显示 <strong id="g-count">50</strong> 句</span></div>
 <div class="g-list" id="g-list">''' + ''.join(blocks) + '''</div>
 <div class="g-nav">''' + prev_html + '''<a class="btn btn-sm" href="index.html">↑ 返回教材首页</a>''' + next_html + '''</div>
 </section>
