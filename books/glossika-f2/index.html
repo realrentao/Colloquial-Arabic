@@ -8,7 +8,7 @@
 <link rel="stylesheet" href="../../assets/style.css">
 <link rel="stylesheet" href="../../assets/glossika.css">
 <link rel="icon" type="image/svg+xml" href="../../assets/favicon.svg">
-</head><body data-book-id="glossika-f2" data-unit-count="20">
+</head><body class="g-book" data-book-id="glossika-f2" data-unit-count="20">
 <header class="site-header">
   <div class="wrap header-inner">
     <a class="brand" href="../../index.html"><span class="brand-mark">ع</span> 阿拉伯语口语学习站 <span class="brand-sub">《Glossika 阿语 · 二级》</span></a>
@@ -96,6 +96,34 @@
 </main>
 <footer class="site-footer"><div class="wrap"><div class="foot-brand">ع　阿拉伯语口语学习站</div>
 <div class="foot-links"><a href="../../index.html">总导航</a><a href="index.html">教材首页</a></div></div></footer>
+<div class="g-player" id="g-player" aria-label="全局播放条">
+  <div class="gp-inner">
+    <button class="gp-btn gp-main" id="gp-play" title="全局播放 / 暂停" aria-label="播放">
+      <svg class="ic-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
+      <svg class="ic-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 5h4v14h-4zM13.5 5h4v14h-4z"/></svg>
+    </button>
+    <button class="gp-btn gp-ico" id="gp-prev" title="上一句" aria-label="上一句"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6h2.5v12H6zM19 6v12l-9-6z"/></svg></button>
+    <button class="gp-btn gp-ico" id="gp-next" title="下一句" aria-label="下一句"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 6H18v12h-2.5zM5 6l9 6-9 6z"/></svg></button>
+    <button class="gp-btn gp-tog" id="gp-loop" title="循环播放本册">循环</button>
+    <button class="gp-btn gp-tog" id="gp-shuffle" title="随机顺序播放">随机</button>
+    <span class="gp-div"></span>
+    <div class="gp-modes" id="gp-modes" role="group" aria-label="语言组合切换">
+      <button type="button" class="gp-mode is-on" data-mode="zse" title="中文 + 标准阿语 + 埃及阿语">中标埃</button>
+      <button type="button" class="gp-mode" data-mode="zs" title="中文 + 标准阿语">中标</button>
+      <button type="button" class="gp-mode" data-mode="ze" title="中文 + 埃及阿语">中埃</button>
+      <button type="button" class="gp-mode" data-mode="se" title="标准阿语 + 埃及阿语">标埃</button>
+    </div>
+    <span class="gp-div"></span>
+    <button class="gp-btn gp-tog" id="gp-roman" data-roman-toggle onclick="toggleRoman()" title="显示 / 隐藏原书罗马音">罗马音</button>
+    <span class="gp-info">
+      <a class="gp-jump" id="gp-jump" href="#" hidden></a>
+      <span class="gp-now" id="gp-now">点击 ▶ 开始全局播放</span>
+      <span class="gp-count" id="gp-count">0 / 0</span>
+    </span>
+    <span class="gp-track" aria-hidden="true"><i id="gp-fill"></i></span>
+  </div>
+</div>
+<script src="playlist.js"></script>
 <script src="../../assets/app.js"></script>
 <script src="../../assets/glossika.js"></script>
 </body></html>

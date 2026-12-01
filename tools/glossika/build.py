@@ -40,9 +40,10 @@ def head(title, desc):
 <link rel="icon" type="image/svg+xml" href="../../assets/favicon.svg">
 </head>'''
 
-def header(book):
+def header(book, unit=None):
     b = BOOKS[book]
-    return '''<body data-book-id="''' + b['id'] + '''" data-unit-count="20">
+    unit_attr = '' if unit is None else ' data-unit="%d"' % unit
+    return '''<body class="g-book" data-book-id="''' + b['id'] + '''" data-unit-count="20"''' + unit_attr + '''>
 <header class="site-header">
   <div class="wrap header-inner">
     <a class="brand" href="../../index.html"><span class="brand-mark">ع</span> 阿拉伯语口语学习站 <span class="brand-sub">《''' + esc(b['title']) + '''》</span></a>
@@ -66,18 +67,71 @@ def crumbs(book, cur):
 <div class="return-strip"><span class="rs-label">当前位置</span><a class="pill" href="../../index.html">① 总导航</a><span>›</span><a class="pill" href="index.html">② 教材首页</a><span>›</span><span class="pill gold">③ 第 ''' + str(cur) + ''' 单元</span>
 <span style="margin-left:auto"><a href="index.html">↑ 返回教材首页</a>　·　<a href="../../index.html">← 返回总导航</a></span></div>'''
 
+PLAYER_BAR = '''<div class="g-player" id="g-player" aria-label="全局播放条">
+  <div class="gp-inner">
+    <button class="gp-btn gp-main" id="gp-play" title="全局播放 / 暂停" aria-label="播放">
+      <svg class="ic-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
+      <svg class="ic-pause" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 5h4v14h-4zM13.5 5h4v14h-4z"/></svg>
+    </button>
+    <button class="gp-btn gp-ico" id="gp-prev" title="上一句" aria-label="上一句"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6h2.5v12H6zM19 6v12l-9-6z"/></svg></button>
+    <button class="gp-btn gp-ico" id="gp-next" title="下一句" aria-label="下一句"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 6H18v12h-2.5zM5 6l9 6-9 6z"/></svg></button>
+    <button class="gp-btn gp-tog" id="gp-loop" title="循环播放本册">循环</button>
+    <button class="gp-btn gp-tog" id="gp-shuffle" title="随机顺序播放">随机</button>
+    <span class="gp-div"></span>
+    <div class="gp-modes" id="gp-modes" role="group" aria-label="语言组合切换">
+      <button type="button" class="gp-mode is-on" data-mode="zse" title="中文 + 标准阿语 + 埃及阿语">中标埃</button>
+      <button type="button" class="gp-mode" data-mode="zs" title="中文 + 标准阿语">中标</button>
+      <button type="button" class="gp-mode" data-mode="ze" title="中文 + 埃及阿语">中埃</button>
+      <button type="button" class="gp-mode" data-mode="se" title="标准阿语 + 埃及阿语">标埃</button>
+    </div>
+    <span class="gp-div"></span>
+    <button class="gp-btn gp-tog" id="gp-roman" data-roman-toggle onclick="toggleRoman()" title="显示 / 隐藏原书罗马音">罗马音</button>
+    <span class="gp-info">
+      <a class="gp-jump" id="gp-jump" href="#" hidden></a>
+      <span class="gp-now" id="gp-now">点击 ▶ 开始全局播放</span>
+      <span class="gp-count" id="gp-count">0 / 0</span>
+    </span>
+    <span class="gp-track" aria-hidden="true"><i id="gp-fill"></i></span>
+  </div>
+</div>'''
+
 def footer():
     return '''<footer class="site-footer"><div class="wrap"><div class="foot-brand">ع　阿拉伯语口语学习站</div>
 <div class="foot-links"><a href="../../index.html">总导航</a><a href="index.html">教材首页</a></div></div></footer>
+''' + PLAYER_BAR + '''
+<script src="playlist.js"></script>
 <script src="../../assets/app.js"></script>
 <script src="../../assets/glossika.js"></script>
 </body></html>'''
+
+def write_playlist(book, data):
+    """生成整册播放清单：每句 [中文, zh音频hash, std音频hash, egy音频hash]
+    路径由 hash 还原：audio/glossika/<h[0]>/<h>.mp3"""
+    items = []
+    for s in data:
+        sid = s['id']
+        hz = ZHMAP.get('g%d-%04d-zh' % (book, sid), '')
+        hs = ARMAP.get('g%d-%04d-std' % (book, sid), '')
+        he = ARMAP.get('g%d-%04d-egy' % (book, sid), '')
+        # map 值形如 glossika/e/ea6497f...mp3 → 取 basename 去扩展名
+        def h(v):
+            if not v: return ''
+            return os.path.splitext(os.path.basename(v))[0]
+        items.append([s['zh'], h(hz), h(hs), h(he)])
+    js = ('window.GLOSS_PLAYLIST=' + json.dumps(
+        {'book': book, 'unitCount': 20, 'perUnit': 50, 'count': len(items), 'items': items},
+        ensure_ascii=False, separators=(',', ':')) + ';\n')
+    out = os.path.join(OUT, BOOKS[book]['id'], 'playlist.js')
+    open(out, 'w', encoding='utf-8').write(js)
+    print('F%d: playlist.js %.0f KB' % (book, len(js.encode('utf-8')) / 1024), flush=True)
+
 
 def build_book(book):
     b = BOOKS[book]
     data = json.load(open(os.path.join(DATA, 'f%d_final.json' % book), encoding='utf-8'))
     outdir = os.path.join(OUT, b['id'])
     os.makedirs(outdir, exist_ok=True)
+    write_playlist(book, data)
 
     cards = []
     for u in range(1, 21):
@@ -116,7 +170,7 @@ def build_book(book):
             if not std_a: miss['std'] += 1
             if not egy_a: miss['egy'] += 1
 
-            def one_line(label, txt_cls, text, a, tip, roman='', lang=''):
+            def one_line(label, txt_cls, text, a, tip, roman='', lang='', line_cls=''):
                 if a:
                     body = ('<span class="g-txt ' + txt_cls + ' playable" data-audio="' + a + '" title="' + tip + '"' + lang + '>'
                             + text + '</span>')
@@ -124,13 +178,14 @@ def build_book(book):
                     body = '<span class="g-txt ' + txt_cls + ' g-noaudio" title="暂无音频"' + lang + '>' + text + '</span>'
                 if roman:
                     body += '<span class="g-roman">' + roman + '</span>'
-                return '<div class="g-line"><span class="g-tag">' + label + '</span><div class="g-line-body">' + body + '</div></div>'
+                return ('<div class="g-line ' + line_cls + '"><span class="g-tag">' + label + '</span>'
+                        '<div class="g-line-body">' + body + '</div></div>')
 
-            zh_line = one_line('中文', 'g-zh', esc(s['zh']), zh_a, '点击听中文')
+            zh_line = one_line('中文', 'g-zh', esc(s['zh']), zh_a, '点击听中文', '', '', 'g-lang-zh')
             std_line = one_line('标准阿语', 'g-ar', esc(s['ar']), std_a, '点击听标准阿语',
-                                'ROM · ' + esc(s['ar_rom']), ' lang="ar"')
+                                'ROM · ' + esc(s['ar_rom']), ' lang="ar"', 'g-lang-std')
             egy_line = one_line('埃及阿语', 'g-ar', esc(s['are']), egy_a, '点击听埃及阿语',
-                                'ROM · ' + esc(s['are_rom']), ' lang="ar"')
+                                'ROM · ' + esc(s['are_rom']), ' lang="ar"', 'g-lang-egy')
             blocks.append('''<div class="g-sent" id="sent-%d">
 <div class="g-sent-no">%d</div>
 <div class="g-sent-body">%s%s%s</div>
@@ -139,7 +194,7 @@ def build_book(book):
         next_html = '<a class="btn btn-sm btn-primary" href="unit-%02d.html">下一单元 →</a>' % (u + 1) if u < 20 else '<span></span>'
         note = '' if not any(miss.values()) else '<span class="hint" style="color:#b00">缺音：中文%d / 标准%d / 埃及%d</span>' % (miss['zh'], miss['std'], miss['egy'])
         page = (head('第 %d 单元 · %s' % (u, b['title']), 'Glossika 第 %d 单元，句 %d-%d 三语对照' % (u, lo + 1, hi))
-            + header(book) + '<main class="wrap">\n' + crumbs(book, u)
+            + header(book, u) + '<main class="wrap">\n' + crumbs(book, u)
             + '''<section class="section"><div class="section-head"><h2>第 ''' + str(u) + ''' 单元 · 句 ''' + str(lo + 1) + '''–''' + str(hi) + '''</h2>''' + note + '''</div>
 <div class="g-tip">每句三种语言各占一行：中文 / 标准阿语 / 埃及阿语。点击中文听男声朗读，点击标准阿语或埃及阿语听原书真人录音；顶栏可切换显示原书罗马音。</div>
 <div class="filter-bar"><input type="search" placeholder="检索本单元中文 / 阿语 / 罗马音……" oninput="filterSentences(this,'g-list','g-count')"><span style="font-size:12.5px;color:var(--ink-3)">显示 <strong id="g-count">50</strong> 句</span></div>

@@ -32,6 +32,48 @@
 body.show-roman .g-roman{display:block}
 .g-nav{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:24px;padding-top:18px;border-top:1px solid var(--line)}
 
+/* ===== 语言组合显示：中标埃 / 中标 / 中埃 / 标埃 ===== */
+body.g-mode-zs .g-lang-egy{display:none}
+body.g-mode-ze .g-lang-std{display:none}
+body.g-mode-se .g-lang-zh{display:none}
+
+/* ===== 全局播放条 ===== */
+body.g-book{padding-bottom:104px}
+.g-player{position:fixed;left:0;right:0;bottom:0;z-index:60;background:rgba(250,247,240,.96);backdrop-filter:blur(14px);border-top:1px solid var(--line);box-shadow:0 -6px 24px rgba(32,48,44,.09)}
+.gp-inner{max-width:1120px;margin:0 auto;padding:9px 24px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.gp-ctrl{display:flex;align-items:center;gap:6px}
+.gp-btn{border:1px solid var(--line);background:var(--card);color:var(--ink-2);border-radius:9px;padding:6px 11px;font-size:13px;font-family:inherit;cursor:pointer;transition:.16s;display:inline-flex;align-items:center;gap:5px;line-height:1.4}
+.gp-btn:hover{border-color:var(--teal);color:var(--teal);background:var(--teal-l)}
+.gp-ico{padding:6px 9px}
+.gp-ico svg{width:16px;height:16px;fill:currentColor;display:block}
+.gp-main{background:var(--teal);border-color:var(--teal);color:#fff;padding:7px 12px}
+.gp-main:hover{background:var(--teal-d);border-color:var(--teal-d);color:#fff}
+.gp-main .ic-pause{display:none}
+.gp-main.is-playing .ic-play{display:none}
+.gp-main.is-playing .ic-pause{display:block}
+.gp-tog.is-on{background:var(--gold-soft);border-color:var(--gold);color:#7A5C1E;font-weight:600}
+.gp-div{width:1px;height:22px;background:var(--line)}
+.gp-modes{display:flex;align-items:center;gap:4px;background:var(--paper-2);border:1px solid var(--line);border-radius:10px;padding:3px}
+.gp-mode{border:0;background:transparent;color:var(--ink-3);font-family:inherit;font-size:12.5px;padding:5px 10px;border-radius:7px;cursor:pointer;transition:.16s;white-space:nowrap}
+.gp-mode:hover{color:var(--teal)}
+.gp-mode.is-on{background:var(--card);color:var(--teal);font-weight:600;box-shadow:0 1px 3px rgba(32,48,44,.1)}
+.gp-info{display:flex;align-items:baseline;gap:8px;font-size:12.5px;color:var(--ink-3);min-width:0;flex:1}
+.gp-now{color:var(--ink-2);max-width:30vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gp-count{font-variant-numeric:tabular-nums;flex-shrink:0}
+.gp-jump{font-size:12px;color:var(--teal);white-space:nowrap;text-decoration:none;border-bottom:1px dashed var(--teal-l);padding-bottom:1px}
+.gp-jump:hover{color:var(--teal-d);border-bottom-color:var(--teal)}
+.gp-track{flex:1 1 120px;min-width:90px;height:4px;border-radius:3px;background:var(--line-2);overflow:hidden}
+.gp-track i{display:block;height:100%;width:0;border-radius:3px;background:linear-gradient(90deg,var(--teal),var(--gold));transition:width .25s}
+.g-player .gp-tog.gp-roman.is-on{background:var(--teal-l);border-color:var(--teal);color:var(--teal-d)}
+/* 罗马音开关与顶栏保持同步高亮 */
+body.show-roman .gp-roman{background:var(--teal);border-color:var(--teal);color:#fff}
+body.show-roman .gp-roman:hover{background:var(--teal-d);color:#fff}
+
+/* 正在播放的句子高亮 */
+.g-sent.is-cur{border-color:var(--teal);box-shadow:0 0 0 2px rgba(14,107,98,.14)}
+.g-line.is-cur .g-txt{background:var(--gold-soft);border-radius:6px;padding:0 4px;margin:0 -4px}
+.g-line.is-cur .g-tag{color:var(--teal);font-weight:600}
+
 @media (max-width:760px){
   .g-sent{grid-template-columns:34px 1fr;gap:10px;padding:11px 12px}
   .g-line{grid-template-columns:1fr;gap:2px}
@@ -39,4 +81,15 @@ body.show-roman .g-roman{display:block}
   .g-txt{font-size:14.5px}
   .g-txt.g-ar{font-size:18px}
   .g-unit-grid{grid-template-columns:1fr}
+  body.g-book{padding-bottom:158px}
+  .gp-inner{padding:8px 16px;gap:7px}
+  .gp-track{order:9;flex-basis:100%;min-width:0;margin-top:2px}
+  .gp-info{order:8;flex-basis:100%;gap:6px}
+  .gp-now{flex:1;max-width:none;font-size:12px}
+  .gp-jump{order:10;font-size:11.5px}
+  .gp-mode{padding:5px 8px;font-size:12px}
+  .gp-btn{padding:6px 9px;font-size:12.5px}
+  /* 顶栏罗马音按钮在窄屏隐藏（播放条内已有同功能按钮） */
+  .header-tools .btn-roman{display:none}
 }
+
