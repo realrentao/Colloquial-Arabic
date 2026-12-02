@@ -68,14 +68,26 @@
     return AUDIO_BASE + hash.charAt(0) + '/' + hash + '.mp3';
   }
 
-  /* 种子化洗牌：同一 seed 必得同一顺序，跨页跳转后顺序不变 */
-  function makeOrder() {
-    var n = PL.items.length, order = [], i;
-    for (i = 0; i < n; i++) order.push(i);
+  /* 种子化随机数发生器：同一 seed 必得同一序列 */
+  function rndFor(seed) {
+    var s = seed >>> 0;
+    return function () { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
+  }
+
+  /* 每单元独立派生的 seed：同一单元跨页前后洗出同一顺序，单元之间、册与册之间互不影响 */
+  function unitSeed(unit) {
+    return ((st.seed || 1) ^ Math.imul(unit * 131 + (PL.book || 0), 0x9E3779B1)) >>> 0;
+  }
+
+  /* 洗牌一个单元内部的 50 句，返回全局索引数组（洗牌关闭时保持升序） */
+  function shuffleUnit(unit) {
+    var per = PL.perUnit;
+    var start = (unit - 1) * per;
+    var order = [], i;
+    for (i = 0; i < per; i++) order.push(start + i);
     if (st.shuffle && st.seed) {
-      var s = st.seed >>> 0;
-      function rnd() { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }
-      for (i = n - 1; i > 0; i--) {
+      var rnd = rndFor(unitSeed(unit));
+      for (i = order.length - 1; i > 0; i--) {
         var j = Math.floor(rnd() * (i + 1));
         var t = order[i]; order[i] = order[j]; order[j] = t;
       }
@@ -83,19 +95,41 @@
     return order;
   }
 
+  /* 队列：整册 20 个单元顺序推进，每个单元内部独立洗牌
+     —— 队列在所有页面上完全一致，跨页恢复可直接沿用索引 */
   function buildQueue() {
     var langs = MODE_LANGS[st.mode];
     var items = PL.items;
+    var totalUnits = PL.unitCount || 20;
     var q = [];
-    makeOrder().forEach(function (idx) {
-      var it = items[idx];
-      langs.forEach(function (lang) {
-        var h = lang === 'zh' ? it[1] : lang === 'std' ? it[2] : it[3];
-        var u = urlFor(h);
-        if (u) q.push({ sid: idx + 1, lang: lang, url: u, zh: it[0] });
+    for (var u = 1; u <= totalUnits; u++) {
+      shuffleUnit(u).forEach(function (idx) {
+        var it = items[idx];
+        if (!it) return;
+        langs.forEach(function (lang) {
+          var h = lang === 'zh' ? it[1] : lang === 'std' ? it[2] : it[3];
+          var url = urlFor(h);
+          if (url) q.push({ sid: idx + 1, lang: lang, url: url, zh: it[0] });
+        });
       });
-    });
+    }
     st.queue = q;
+  }
+
+  /* 在队列中按句子 id 定位（跨页恢复用，比索引更稳） */
+  function indexOfSid(sid) {
+    for (var i = 0; i < st.queue.length; i++) {
+      if (st.queue[i].sid === sid) return i;
+    }
+    return -1;
+  }
+
+  /* 定位到某单元在队列中的起点（洗牌后该单元的第一条） */
+  function indexOfUnitStart(u) {
+    for (var i = 0; i < st.queue.length; i++) {
+      if (unitOf(st.queue[i].sid) === u) return i;
+    }
+    return -1;
   }
 
   /* ---------- 当前页可定位的句子元素 ---------- */
@@ -110,8 +144,10 @@
   /* ---------- 会话状态（供跨页跳转恢复） ---------- */
   function saveState() {
     try {
+      var cur = st.queue[st.qi];
       sessionStorage.setItem(SSTATE, JSON.stringify({
-        qi: st.qi, mode: st.mode, loop: st.loop,
+        sid: cur ? cur.sid : 0, lang: cur ? cur.lang : '',
+        mode: st.mode, loop: st.loop,
         shuffle: st.shuffle, seed: st.seed, playing: st.playing, book: PL.book
       }));
     } catch (e) {}
@@ -249,6 +285,7 @@
   /* ---------- 语言组合 ---------- */
   function applyMode(m, keepPos) {
     var prevSid = st.queue[st.qi] ? st.queue[st.qi].sid : 0;
+    var prevLang = st.queue[st.qi] ? st.queue[st.qi].lang : '';
     st.mode = m;
     document.body.classList.remove('g-mode-zse', 'g-mode-zs', 'g-mode-ze', 'g-mode-se');
     document.body.classList.add('g-mode-' + m);
@@ -259,8 +296,12 @@
     try { localStorage.setItem(SKEY, m); } catch (e) {}
     buildQueue();
     if (keepPos && prevSid) {
-      for (var k = 0; k < st.queue.length; k++) {
-        if (st.queue[k].sid === prevSid) { st.qi = k; break; }
+      var k = indexOfSid(prevSid);
+      if (k >= 0) {
+        while (k < st.queue.length && st.queue[k].sid === prevSid) {
+          if (!prevLang || st.queue[k].lang === prevLang) { st.qi = k; break; }
+          k++;
+        }
       }
     }
     if (st.playing) { if (st.qi >= st.queue.length) st.qi = 0; step(); } else { render(); }
@@ -281,16 +322,22 @@
   elShuf.addEventListener('click', function () {
     st.shuffle = !st.shuffle;
     elShuf.classList.toggle('is-on', st.shuffle);
-    if (st.shuffle && !st.seed) st.seed = (Math.random() * 4294967295) >>> 0;
+    /* 每次开启随机都换一个新种子，让本单元内的顺序重新洗一遍 */
+    if (st.shuffle) st.seed = (Math.random() * 4294967295) >>> 0;
     try {
       localStorage.setItem(RKEY, st.shuffle ? '1' : '0');
       localStorage.setItem(SSEED, String(st.seed));
     } catch (e) {}
     var prevSid = st.queue[st.qi] ? st.queue[st.qi].sid : 0;
+    var prevLang = st.queue[st.qi] ? st.queue[st.qi].lang : '';
     buildQueue();
     if (prevSid) {
-      for (var i = 0; i < st.queue.length; i++) {
-        if (st.queue[i].sid === prevSid) { st.qi = i; break; }
+      var i = indexOfSid(prevSid);
+      if (i >= 0) {
+        while (i < st.queue.length && st.queue[i].sid === prevSid) {
+          if (!prevLang || st.queue[i].lang === prevLang) { st.qi = i; break; }
+          i++;
+        }
       }
     }
     if (st.playing) step(); else render();
@@ -314,10 +361,8 @@
     if (box) {
       var sid = parseInt((box.id || '').replace('sent-', ''), 10);
       if (sid) {
-        for (var i = 0; i < st.queue.length; i++) {
-          if (st.queue[i].sid === sid) { st.qi = i; break; }
-        }
-        render();
+        var i = indexOfSid(sid);
+        if (i >= 0) { st.qi = i; render(); }
       }
     }
   }, true);
@@ -346,19 +391,38 @@
     elLoop.classList.toggle('is-on', st.loop);
     elShuf.classList.toggle('is-on', st.shuffle);
     buildQueue();
-    st.qi = Math.min(Math.max(resume.qi || 0, 0), st.queue.length - 1);
+    /* 按句子 id 恢复位置（洗牌后索引会变，sid 才是稳定锚点）
+       仅当该句属于当前页面所在单元时才恢复——这样连播跨页自动跟页能续播，
+       而用户手动点导航到别的单元时不会跳回旧单元的句子 */
+    var here = currentUnit();
+    var restored = false;
+    if (resume.sid && here && unitOf(resume.sid) === here) {
+      var ri = indexOfSid(resume.sid);
+      if (ri >= 0) {
+        /* 同一句有多条语言记录，定位到上次播放的那条 */
+        var rlang = resume.lang;
+        while (ri < st.queue.length && st.queue[ri].sid === resume.sid) {
+          if (!rlang || st.queue[ri].lang === rlang) { st.qi = ri; restored = true; break; }
+          ri++;
+        }
+      }
+    }
+    /* 恢复失败（手动导航到别的单元）→ 落到当前单元自己的起点 */
+    if (!restored && here) {
+      var su = indexOfUnitStart(here);
+      if (su >= 0) st.qi = su;
+    }
+    st.qi = Math.min(Math.max(st.qi || 0, 0), st.queue.length - 1);
   }
 
   applyMode(st.mode, false);
 
-  /* 无恢复状态时，起始位置定位到当前单元首句 */
+  /* 无恢复状态时，起始位置定位到当前单元（洗牌后该单元的第一条） */
   if (!resume) {
     var u = currentUnit();
     if (u) {
-      var firstSid = (u - 1) * PL.perUnit + 1;
-      for (var i = 0; i < st.queue.length; i++) {
-        if (st.queue[i].sid === firstSid) { st.qi = i; break; }
-      }
+      var si = indexOfUnitStart(u);
+      if (si >= 0) st.qi = si;
     }
   }
   render();
